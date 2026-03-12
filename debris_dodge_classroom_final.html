@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Debris Dodge — Satellite Communication</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg: #010810;
+  --deep: #051428;
+  --amber: #ffaa00;
+  --teal: #00ddcc;
+  --red: #ff3344;
+  --green: #44ff88;
+  --violet: #aa66ff;
+  --white: #e8f4ff;
+  --panel: rgba(1,12,30,0.95);
+  --border: rgba(0,221,204,0.2);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:'Rajdhani',sans-serif;color:var(--teal);}
+canvas{display:block;position:fixed;inset:0;z-index:1;}
+
+#hud{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:10px 26px;background:linear-gradient(180deg,rgba(1,8,16,.98) 0%,transparent 100%);border-bottom:1px solid var(--border);pointer-events:none;}
+.hud-logo{font-family:'Orbitron',sans-serif;font-size:.88rem;letter-spacing:5px;color:var(--amber);text-shadow:0 0 16px var(--amber);}
+.hud-stats{display:flex;gap:20px;pointer-events:all;align-items:center;}
+.stat{display:flex;flex-direction:column;align-items:center;}
+.sl{font-size:.5rem;letter-spacing:3px;opacity:.5;}
+.sv{font-family:'Orbitron',sans-serif;font-size:1rem;text-shadow:0 0 8px currentColor;}
+#sc{color:var(--green);}#tm{color:var(--amber);}#lv{color:var(--teal);}#li{color:var(--red);}
+#hud-name{font-size:.72rem;letter-spacing:2px;color:var(--violet);font-weight:600;}
+.hud-btn{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:.65rem;letter-spacing:2px;padding:6px 13px;border:1px solid var(--border);background:rgba(0,221,204,.06);color:var(--teal);cursor:pointer;transition:all .2s;pointer-events:all;}
+.hud-btn:hover{background:rgba(0,221,204,.15);}
+
+.screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(1,8,16,.96);backdrop-filter:blur(10px);padding:20px;}
+.screen.hidden{display:none;}
+.s-title{font-family:'Orbitron',sans-serif;font-weight:900;letter-spacing:5px;color:var(--amber);text-shadow:0 0 40px var(--amber);text-align:center;margin-bottom:6px;}
+.s-sub{font-size:.72rem;letter-spacing:4px;opacity:.5;margin-bottom:24px;text-align:center;}
+
+.btn{font-family:'Orbitron',sans-serif;font-size:.68rem;font-weight:700;letter-spacing:3px;padding:12px 28px;border:2px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer;position:relative;overflow:hidden;transition:all .3s;}
+.btn::before{content:'';position:absolute;inset:0;background:var(--teal);transform:translateX(-101%);transition:.3s;z-index:-1;}
+.btn:hover::before{transform:translateX(0);}
+.btn:hover{color:var(--bg);box-shadow:0 0 24px var(--teal);}
+.btn-amber{border-color:var(--amber);color:var(--amber);}
+.btn-amber::before{background:var(--amber);}
+.btn-amber:hover{color:var(--bg);}
+.btn-red{border-color:var(--red);color:var(--red);}
+.btn-red::before{background:var(--red);}
+.btn-red:hover{color:#fff;}
+.btn-green{border-color:var(--green);color:var(--green);}
+.btn-green::before{background:var(--green);}
+.btn-green:hover{color:var(--bg);}
+.btn-violet{border-color:var(--violet);color:var(--violet);}
+.btn-violet::before{background:var(--violet);}
+.btn-violet:hover{color:#fff;}
+
+/* LOBBY */
+#lobbyScreen .lobby-box{background:var(--panel);border:2px solid var(--teal);box-shadow:0 0 40px rgba(0,221,204,.1);padding:28px 34px;max-width:560px;width:95%;margin-bottom:22px;}
+.lobby-title{font-family:'Orbitron',sans-serif;font-size:.9rem;letter-spacing:4px;color:var(--teal);margin-bottom:16px;text-align:center;}
+.lobby-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:18px;}
+.lb-stat{background:rgba(0,221,204,.06);border:1px solid var(--border);padding:14px;text-align:center;}
+.lb-val{font-family:'Orbitron',sans-serif;font-size:1.5rem;color:var(--green);text-shadow:0 0 10px var(--green);}
+.lb-lbl{font-size:.56rem;letter-spacing:3px;opacity:.5;margin-top:3px;}
+.mini-board{max-height:150px;overflow-y:auto;}
+.mini-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid rgba(0,221,204,.08);font-size:.78rem;}
+.mini-row:last-child{border-bottom:none;}
+.mini-rank{font-family:'Orbitron',sans-serif;font-size:.75rem;min-width:24px;color:var(--amber);}
+.mini-name{flex:1;font-weight:600;}
+.mini-score{color:var(--green);font-family:'Orbitron',sans-serif;font-size:.78rem;}
+.mini-grade{font-size:.7rem;min-width:28px;text-align:right;}
+
+/* LOGIN */
+#loginScreen .lform{background:var(--panel);border:1px solid var(--border);padding:26px 30px;max-width:400px;width:95%;margin-bottom:20px;}
+.form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+.form-row label{font-size:.6rem;letter-spacing:3px;opacity:.55;}
+.form-row input{background:rgba(0,221,204,.05);border:1px solid var(--border);color:var(--white);font-family:'Rajdhani',sans-serif;font-size:1rem;font-weight:600;padding:11px 14px;outline:none;transition:border .2s;}
+.form-row input:focus{border-color:var(--teal);box-shadow:0 0 10px rgba(0,221,204,.12);}
+.form-row input.err{border-color:var(--red);}
+.player-badge{display:inline-block;background:rgba(170,102,255,.1);border:1px solid rgba(170,102,255,.25);color:var(--violet);font-size:.62rem;letter-spacing:3px;padding:5px 16px;margin-bottom:16px;}
+
+/* MCQ */
+#mcqModal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(1,8,16,.92);backdrop-filter:blur(14px);}
+#mcqModal.hidden{display:none;}
+.mcq-box{background:var(--panel);border:2px solid var(--amber);box-shadow:0 0 60px rgba(255,170,0,.15);padding:34px;max-width:560px;width:94%;position:relative;animation:popIn .35s cubic-bezier(.16,1,.3,1);}
+@keyframes popIn{from{transform:scale(.82) translateY(22px);opacity:0}to{transform:scale(1);opacity:1}}
+.mcq-badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:var(--amber);color:#000;font-family:'Orbitron',sans-serif;font-size:.52rem;font-weight:900;letter-spacing:4px;padding:5px 20px;white-space:nowrap;}
+.mcq-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.mcq-meta{font-size:.62rem;letter-spacing:2px;color:var(--amber);opacity:.8;}
+.mcq-timer{font-family:'Orbitron',sans-serif;font-size:1.3rem;font-weight:700;color:var(--amber);text-shadow:0 0 12px var(--amber);}
+.mcq-timer.hot{color:var(--red);animation:blink .45s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.mcq-q{font-size:.98rem;line-height:1.65;color:var(--white);border-left:3px solid var(--amber);padding-left:14px;margin-bottom:18px;font-weight:500;}
+.mcq-opts{display:flex;flex-direction:column;gap:8px;}
+.mcq-opt{background:rgba(255,170,0,.04);border:1px solid rgba(255,170,0,.15);padding:11px 14px;cursor:pointer;font-family:'Rajdhani',sans-serif;font-weight:500;font-size:.9rem;color:#c8dde0;text-align:left;transition:all .2s;}
+.mcq-opt:hover:not([disabled]){border-color:var(--amber);background:rgba(255,170,0,.1);color:var(--amber);}
+.mcq-opt.correct{border-color:var(--green);background:rgba(68,255,136,.1);color:var(--green);}
+.mcq-opt.wrong{border-color:var(--red);background:rgba(255,51,68,.1);color:var(--red);}
+.mcq-fb{margin-top:12px;font-size:.8rem;line-height:1.6;padding:9px 13px;border-left:3px solid;opacity:0;transition:opacity .3s;}
+.mcq-fb.show{opacity:1;}
+.mcq-fb.ok{border-color:var(--green);color:var(--green);background:rgba(68,255,136,.05);}
+.mcq-fb.ng{border-color:var(--red);color:#ff9999;background:rgba(255,51,68,.05);}
+.mcq-cont{margin-top:14px;width:100%;display:none;}
+.mcq-cont.show{display:block;}
+
+/* REPORT */
+#reportScreen{overflow-y:auto;}
+.report-wrap{max-width:560px;width:95%;margin:10px 0 20px;}
+.report-card{background:var(--panel);border:2px solid var(--teal);box-shadow:0 0 40px rgba(0,221,204,.1);padding:30px;}
+.rpt-hdr{text-align:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.rpt-title{font-family:'Orbitron',sans-serif;font-size:.85rem;letter-spacing:5px;color:var(--teal);}
+.rpt-sub{font-size:.62rem;letter-spacing:3px;opacity:.45;margin-bottom:12px;}
+.rpt-student{font-family:'Orbitron',sans-serif;font-size:1.2rem;color:var(--white);margin-bottom:2px;}
+.rpt-id{font-size:.7rem;letter-spacing:2px;color:var(--violet);opacity:.8;}
+.rpt-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.rpt-stat{background:rgba(0,221,204,.05);border:1px solid var(--border);padding:13px;text-align:center;}
+.rv{font-family:'Orbitron',sans-serif;font-size:1.6rem;font-weight:900;text-shadow:0 0 10px currentColor;}
+.rl{font-size:.56rem;letter-spacing:3px;opacity:.5;margin-top:3px;}
+.rpt-grade{text-align:center;margin-bottom:18px;padding:14px;border:2px solid;}
+.rg-l{font-family:'Orbitron',sans-serif;font-size:3rem;font-weight:900;text-shadow:0 0 28px currentColor;}
+.rg-t{font-size:.7rem;letter-spacing:3px;margin-top:3px;}
+.bd-title{font-size:.6rem;letter-spacing:3px;opacity:.5;margin-bottom:8px;}
+.bd-item{display:flex;align-items:flex-start;gap:10px;padding:8px 11px;margin-bottom:5px;border:1px solid var(--border);font-size:.78rem;}
+.bd-num{font-family:'Orbitron',sans-serif;font-size:.75rem;min-width:26px;color:var(--teal);}
+.bd-q{flex:1;line-height:1.4;}
+.bd-r{min-width:55px;text-align:right;font-weight:700;}
+.bd-ok{border-left:3px solid var(--green);}
+.bd-ng{border-left:3px solid var(--red);}
+.bd-to{border-left:3px solid var(--amber);}
+.rpt-footer{text-align:center;font-size:.58rem;opacity:.3;padding-top:14px;border-top:1px solid var(--border);margin-top:14px;}
+.rank-badge{display:inline-block;font-family:'Orbitron',sans-serif;font-size:1rem;font-weight:900;padding:7px 18px;border:2px solid;margin-bottom:12px;letter-spacing:3px;}
+
+/* DASHBOARD */
+#dashScreen{overflow-y:auto;}
+.dash-wrap{max-width:780px;width:98%;margin:10px 0 20px;}
+.dash-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px;}
+.dash-title{font-family:'Orbitron',sans-serif;font-size:1.1rem;letter-spacing:4px;color:var(--amber);}
+.dash-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.ds-card{background:var(--panel);border:1px solid var(--border);padding:14px;text-align:center;}
+.ds-val{font-family:'Orbitron',sans-serif;font-size:1.5rem;font-weight:900;text-shadow:0 0 10px currentColor;}
+.ds-lbl{font-size:.54rem;letter-spacing:3px;opacity:.5;margin-top:3px;}
+.dash-table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.dash-table th{font-family:'Orbitron',sans-serif;font-size:.56rem;letter-spacing:3px;padding:10px 12px;border-bottom:2px solid var(--border);text-align:left;color:var(--amber);opacity:.8;}
+.dash-table td{padding:10px 12px;border-bottom:1px solid rgba(0,221,204,.08);vertical-align:middle;}
+.dash-table tr:hover td{background:rgba(0,221,204,.04);}
+.grade-pill{display:inline-block;font-family:'Orbitron',sans-serif;font-size:.68rem;font-weight:700;padding:3px 10px;border:1px solid;}
+
+/* ADMIN */
+#adminPanel{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:rgba(1,8,16,.98);backdrop-filter:blur(12px);overflow-y:auto;padding:28px 22px;}
+#adminPanel.hidden{display:none;}
+.ap-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:14px;}
+.ap-title{font-family:'Orbitron',sans-serif;font-size:1.2rem;letter-spacing:4px;color:var(--amber);}
+.ap-form{background:var(--panel);border:1px solid var(--border);padding:22px;margin-bottom:20px;}
+.ap-form h3{font-family:'Orbitron',sans-serif;font-size:.68rem;letter-spacing:3px;color:var(--amber);margin-bottom:14px;}
+.ap-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.ap-row label{font-size:.6rem;letter-spacing:3px;opacity:.55;}
+.ap-row input,.ap-row select,.ap-row textarea{background:rgba(0,221,204,.04);border:1px solid var(--border);color:var(--teal);font-family:'Rajdhani',sans-serif;font-size:.88rem;padding:9px 11px;outline:none;transition:border .2s;}
+.ap-row input:focus,.ap-row textarea:focus{border-color:var(--teal);}
+.ap-row textarea{resize:vertical;min-height:60px;}
+.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.ap-list{display:flex;flex-direction:column;gap:8px;}
+.ap-card{background:var(--panel);border:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+.ap-card-q{font-size:.8rem;line-height:1.5;flex:1;}
+.ap-card-q span{display:block;font-size:.65rem;opacity:.45;margin-top:3px;color:var(--amber);}
+.ap-card-del{background:transparent;border:1px solid var(--red);color:var(--red);font-size:.6rem;letter-spacing:2px;padding:4px 10px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.ap-card-del:hover{background:var(--red);color:#fff;}
+.ap-empty{font-size:.78rem;opacity:.35;letter-spacing:2px;text-align:center;padding:24px 0;}
+
+/* MISC */
+.spop{position:fixed;z-index:20;pointer-events:none;font-family:'Orbitron',sans-serif;font-size:1.1rem;font-weight:700;animation:floatUp 1.4s forwards;}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-65px) scale(1.2)}}
+#prog{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.pl{font-size:.54rem;letter-spacing:3px;opacity:.4;}
+.pt{width:200px;height:4px;background:rgba(0,221,204,.08);border:1px solid var(--border);}
+.pf{height:100%;background:linear-gradient(90deg,var(--amber),var(--teal));box-shadow:0 0 8px var(--teal);transition:width .3s;}
+#speedBar{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.sp-track{width:6px;height:110px;background:rgba(255,170,0,.08);border:1px solid var(--border);display:flex;flex-direction:column;justify-content:flex-end;}
+.sp-fill{width:100%;background:linear-gradient(0deg,var(--red),var(--amber));transition:height .4s;}
+.sp-lbl{font-size:.48rem;letter-spacing:2px;opacity:.4;writing-mode:vertical-rl;}
+#shieldFlash{position:fixed;inset:0;z-index:8;pointer-events:none;background:rgba(255,51,68,.18);opacity:0;transition:opacity .1s;}
+#shieldFlash.hit{opacity:1;}
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--border);}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="shieldFlash"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-logo">☄ DEBRIS DODGE</div>
+  <div class="hud-stats">
+    <div class="stat"><span class="sl">SCORE</span><span class="sv" id="sc">0</span></div>
+    <div class="stat"><span class="sl">TIME</span><span class="sv" id="tm">0s</span></div>
+    <div class="stat"><span class="sl">LEVEL</span><span class="sv" id="lv">1</span></div>
+    <div class="stat"><span class="sl">LIVES</span><span class="sv" id="li">♥♥♥</span></div>
+    <span id="hud-name"></span>
+    <button class="hud-btn" onclick="openAdmin()">⚙ Q&amp;A</button>
+    <button class="hud-btn btn-violet" onclick="openDash()">📊 SCORES</button>
+  </div>
+</div>
+
+<div id="speedBar">
+  <div class="sp-track"><div class="sp-fill" id="spFill" style="height:20%"></div></div>
+  <div class="sp-lbl">SPEED</div>
+</div>
+
+<div id="prog">
+  <div class="pl">NEXT KNOWLEDGE CHECK</div>
+  <div class="pt"><div class="pf" id="pf" style="width:0%"></div></div>
+</div>
+
+<!-- ══ LOBBY ══ -->
+<div class="screen" id="lobbyScreen">
+  <div class="s-title" style="font-size:2.4rem;">☄ DEBRIS DODGE</div>
+  <div class="s-sub">SATELLITE COMMUNICATION — CLASSROOM EDITION</div>
+  <div class="lobby-box">
+    <div class="lobby-title">📡 CLASS SESSION STATUS</div>
+    <div class="lobby-stats">
+      <div class="lb-stat"><div class="lb-val" id="lb-total">0</div><div class="lb-lbl">STUDENTS PLAYED</div></div>
+      <div class="lb-stat"><div class="lb-val" id="lb-avg" style="color:var(--amber)">—</div><div class="lb-lbl">AVG SCORE</div></div>
+      <div class="lb-stat"><div class="lb-val" id="lb-top" style="color:var(--violet)">—</div><div class="lb-lbl">TOP SCORE</div></div>
+    </div>
+    <div id="mini-board-wrap" style="display:none;">
+      <div style="font-size:.58rem;letter-spacing:3px;opacity:.4;margin-bottom:8px;">TOP PLAYERS</div>
+      <div class="mini-board" id="mini-board"></div>
+    </div>
+    <div id="lobby-empty" style="font-size:.78rem;opacity:.35;letter-spacing:2px;text-align:center;padding:14px 0;">No students have played yet — be the first!</div>
+  </div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;">
+    <button class="btn btn-amber" id="start-btn" onclick="goToLogin()">🚀 START</button>
+    <button class="btn btn-violet" onclick="openDash()">📊 TEACHER DASHBOARD</button>
+    <button class="btn" onclick="openAdmin()">⚙ MANAGE QUESTIONS</button>
+  </div>
+</div>
+
+<!-- ══ LOGIN ══ -->
+<div class="screen hidden" id="loginScreen">
+  <div class="s-title" style="font-size:2rem;">STUDENT<br>LOGIN</div>
+  <div class="player-badge" id="player-num-badge">🎓 PLAYER #1</div>
+  <div class="lform">
+    <div class="form-row"><label>FULL NAME *</label><input id="inp-name" type="text" placeholder="Enter your full name" maxlength="40" autocomplete="off"></div>
+    <div class="form-row"><label>STUDENT ID / ROLL NUMBER *</label><input id="inp-id" type="text" placeholder="e.g. 21EC001" maxlength="20" autocomplete="off"></div>
+    <div class="form-row"><label>SECTION / BATCH (optional)</label><input id="inp-batch" type="text" placeholder="e.g. ECE-B" maxlength="30" autocomplete="off"></div>
+  </div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;">
+    <button class="btn btn-amber" onclick="proceedToGame()">START PLAYING 🚀</button>
+    <button class="btn" onclick="backToLobby()">← BACK</button>
+  </div>
+</div>
+
+<!-- ══ MCQ ══ -->
+<div id="mcqModal" class="hidden">
+  <div class="mcq-box">
+    <div class="mcq-badge">⚡ KNOWLEDGE CHECK — GAME PAUSED</div>
+    <div class="mcq-top">
+      <div class="mcq-meta" id="mcq-num">Q1 · +50 PTS FOR CORRECT</div>
+      <div class="mcq-timer" id="mcq-timer">15</div>
+    </div>
+    <div class="mcq-q" id="mcq-q"></div>
+    <div class="mcq-opts" id="mcq-opts"></div>
+    <div class="mcq-fb" id="mcq-fb"></div>
+    <button class="btn btn-amber mcq-cont" id="mcq-cont" onclick="closeMCQ()">BACK TO ORBIT →</button>
+  </div>
+</div>
+
+<!-- ══ SCORE REPORT ══ -->
+<div class="screen hidden" id="reportScreen">
+  <div class="report-wrap">
+    <div class="report-card" id="reportCard">
+      <div class="rpt-hdr">
+        <div class="rpt-title">PERFORMANCE REPORT</div>
+        <div class="rpt-sub">SATELLITE COMMUNICATION · DEBRIS DODGE · CLASSROOM EDITION</div>
+        <div class="rpt-student" id="rpt-name">—</div>
+        <div class="rpt-id" id="rpt-meta">—</div>
+        <div style="margin-top:10px;" id="rpt-rank-badge"></div>
+      </div>
+      <div class="rpt-grid">
+        <div class="rpt-stat"><div class="rv" id="rpt-score" style="color:var(--green)">0</div><div class="rl">FINAL SCORE</div></div>
+        <div class="rpt-stat"><div class="rv" id="rpt-time" style="color:var(--amber)">0s</div><div class="rl">TIME SURVIVED</div></div>
+        <div class="rpt-stat"><div class="rv" id="rpt-correct" style="color:var(--teal)">0/0</div><div class="rl">MCQ CORRECT</div></div>
+        <div class="rpt-stat"><div class="rv" id="rpt-level" style="color:var(--violet)">1</div><div class="rl">MAX LEVEL</div></div>
+      </div>
+      <div class="rpt-grade" id="rpt-grade-box">
+        <div class="rg-l" id="rpt-grade">A</div>
+        <div class="rg-t" id="rpt-grade-text">EXCELLENT</div>
+      </div>
+      <div class="bd-title">MCQ QUESTION BREAKDOWN</div>
+      <div id="rpt-breakdown"></div>
+      <div class="rpt-footer"><span id="rpt-date"></span> · Satellite Communication Subject</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:16px;">
+    <button class="btn btn-amber" onclick="printReport()">🖨 PRINT REPORT</button>
+    <button class="btn btn-green" onclick="nextStudent()">👤 NEXT STUDENT →</button>
+    <button class="btn btn-violet" onclick="openDash()">📊 ALL SCORES</button>
+  </div>
+</div>
+
+<!-- ══ TEACHER DASHBOARD ══ -->
+<div class="screen hidden" id="dashScreen">
+  <div class="dash-wrap">
+    <div class="dash-hdr">
+      <div class="dash-title">📊 TEACHER DASHBOARD</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-amber" onclick="exportCSV()">⬇ EXPORT CSV</button>
+        <button class="btn btn-red" onclick="confirmClear()">🗑 CLEAR ALL</button>
+        <button class="btn" onclick="closeDash()">✕ CLOSE</button>
+      </div>
+    </div>
+    <div class="dash-summary" id="dash-summary"></div>
+    <div style="font-family:'Orbitron',sans-serif;font-size:.63rem;letter-spacing:3px;color:var(--amber);margin-bottom:10px;">
+      STUDENT RESULTS (<span id="dash-count">0</span>)
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="dash-table" id="dash-table">
+        <thead><tr>
+          <th>RANK</th><th>NAME</th><th>ID</th><th>SECTION</th>
+          <th>SCORE</th><th>TIME</th><th>LEVEL</th>
+          <th>MCQ</th><th>ACCURACY</th><th>GRADE</th>
+        </tr></thead>
+        <tbody id="dash-tbody"></tbody>
+      </table>
+    </div>
+    <div id="dash-empty" class="ap-empty" style="display:none;">No students have played yet.</div>
+  </div>
+</div>
+
+<!-- ══ ADMIN PANEL ══ -->
+<div id="adminPanel" class="hidden">
+  <div class="ap-hdr">
+    <div class="ap-title">⚙ QUESTION MANAGER</div>
+    <button class="btn btn-red" onclick="closeAdmin()">✕ CLOSE</button>
+  </div>
+  <div style="background:rgba(255,170,0,.07);border:1px solid rgba(255,170,0,.2);padding:12px 16px;margin-bottom:16px;font-size:.78rem;line-height:1.9;color:var(--white);opacity:.9;">
+    <b style="color:var(--amber)">Currently loaded: <span id="ap-count">0</span> questions.</b> Add or delete questions below. Only these questions will appear in the game.
+  </div>
+  <div class="ap-form">
+    <h3>+ ADD NEW QUESTION</h3>
+    <div class="ap-row"><label>QUESTION TEXT</label><textarea id="ap-q" placeholder="Type your satellite communication question here..."></textarea></div>
+    <div class="ap-grid">
+      <div class="ap-row"><label>OPTION A</label><input id="ap-a" placeholder="Option A"></div>
+      <div class="ap-row"><label>OPTION B</label><input id="ap-b" placeholder="Option B"></div>
+      <div class="ap-row"><label>OPTION C</label><input id="ap-c" placeholder="Option C"></div>
+      <div class="ap-row"><label>OPTION D</label><input id="ap-d" placeholder="Option D"></div>
+    </div>
+    <div class="ap-row">
+      <label>CORRECT ANSWER</label>
+      <select id="ap-ans" style="background:rgba(0,221,204,.05);border:1px solid var(--border);color:var(--teal);font-family:'Rajdhani';font-size:.88rem;padding:9px 11px;outline:none;">
+        <option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>
+      </select>
+    </div>
+    <div class="ap-row"><label>EXPLANATION (shown after answering)</label><input id="ap-exp" placeholder="Brief explanation for the student..."></div>
+    <button class="btn btn-amber" onclick="addQuestion()" style="margin-top:8px">+ ADD QUESTION</button>
+  </div>
+  <div style="font-family:'Orbitron',sans-serif;font-size:.68rem;letter-spacing:3px;color:var(--amber);margin-bottom:10px;">ALL QUESTIONS (<span id="ap-count2">0</span>)</div>
+  <div class="ap-list" id="ap-list"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// YOUR 10 SATELLITE COMMUNICATION QUESTIONS
+// ══════════════════════════════════════════
+let questionBank = [
+  {
+    q: "Who proposed the three laws of planetary motion used in satellite orbits?",
+    opts: ["Newton", "Kepler", "Einstein", "Galileo"],
+    ans: 1,
+    exp: "Kepler's three laws of planetary motion describe the motion of planets and satellites around a central body."
+  },
+  {
+    q: "The height of a Geostationary satellite above the Earth is approximately:",
+    opts: ["2000 km", "10,000 km", "35,786 km", "50,000 km"],
+    ans: 2,
+    exp: "GEO satellites orbit at exactly 35,786 km altitude where their orbital period matches Earth's rotation (24 hrs)."
+  },
+  {
+    q: "The device used in a satellite to receive, amplify and retransmit signals is called:",
+    opts: ["Antenna", "Transponder", "Amplifier", "Receiver"],
+    ans: 1,
+    exp: "A transponder receives the uplink signal, shifts its frequency, amplifies it, and retransmits it as a downlink signal."
+  },
+  {
+    q: "LEO stands for:",
+    opts: ["Low Earth Orbit", "Long Earth Orbit", "Linear Earth Orbit", "Local Earth Orbit"],
+    ans: 0,
+    exp: "LEO (Low Earth Orbit) refers to orbits at altitudes between approximately 500 km and 2000 km above Earth's surface."
+  },
+  {
+    q: "The point in a satellite orbit where it is closest to Earth is called:",
+    opts: ["Apogee", "Perigee", "Node", "Focus"],
+    ans: 1,
+    exp: "Perigee is the closest point in an orbit to Earth. Apogee is the farthest point. Both come from Greek words for Earth."
+  },
+  {
+    q: "TT&C stands for:",
+    opts: [
+      "Telemetry, Tracking and Control",
+      "Telemetry, Tracking and Command",
+      "Transmission, Tracking and Control",
+      "Telemetry, Transmission and Control"
+    ],
+    ans: 1,
+    exp: "TT&C (Telemetry, Tracking and Command) is the ground system used to monitor satellite health and send control commands."
+  },
+  {
+    q: "The angle between the line of sight to the satellite and the horizontal plane is called:",
+    opts: ["Azimuth angle", "Elevation angle", "Declination angle", "Polar angle"],
+    ans: 1,
+    exp: "Elevation angle is measured from the horizontal plane up to the satellite. A higher elevation means less atmospheric path loss."
+  },
+  {
+    q: "A satellite that only reflects signals without amplification is called:",
+    opts: ["Active satellite", "Passive satellite", "Communication satellite", "Navigation satellite"],
+    ans: 1,
+    exp: "Passive satellites (e.g., ECHO 1) simply reflect signals. Active satellites receive, amplify and retransmit signals."
+  },
+  {
+    q: "Station keeping is used to:",
+    opts: [
+      "Increase satellite speed",
+      "Maintain satellite position in orbit",
+      "Increase signal power",
+      "Reduce antenna size"
+    ],
+    ans: 1,
+    exp: "Station keeping uses small thrusters to correct orbital drift and keep the satellite in its designated orbital slot."
+  },
+  {
+    q: "LNB stands for:",
+    opts: ["Low Noise Booster", "Low Noise Block", "Low Noise Band", "Low Network Booster"],
+    ans: 1,
+    exp: "LNB (Low Noise Block) is mounted on the dish antenna to amplify weak satellite signals with minimal added noise before sending to the receiver."
+  },
+  {
+    q: "The orbit in which the satellite appears stationary relative to Earth is:",
+    opts: ["LEO", "MEO", "GEO", "HEO"],
+    ans: 2,
+    exp: "GEO (Geostationary Earth Orbit) satellites orbit at 35,786 km and match Earth's rotation, so they appear stationary from the ground."
+  },
+  {
+    q: "The point in a satellite orbit where it is farthest from Earth is called:",
+    opts: ["Perigee", "Apogee", "Node", "Zenith"],
+    ans: 1,
+    exp: "Apogee is the farthest point in a satellite's orbit from Earth. Perigee is the closest point."
+  },
+  {
+    q: "Kepler's First Law is also called:",
+    opts: ["Law of Equal Areas", "Law of Ellipses", "Law of Gravitation", "Law of Motion"],
+    ans: 1,
+    exp: "Kepler's First Law (Law of Ellipses) states that every planet/satellite orbits the Sun/Earth in an elliptical path with the central body at one focus."
+  },
+  {
+    q: "The path followed by a satellite around Earth is generally:",
+    opts: ["Circular", "Elliptical", "Square", "Parabolic"],
+    ans: 1,
+    exp: "According to Kepler's First Law, satellites follow an elliptical orbit with Earth at one of the two foci."
+  },
+  {
+    q: "The main function of a transponder in a satellite is to:",
+    opts: ["Generate power", "Receive and retransmit signals", "Control satellite motion", "Track satellites"],
+    ans: 1,
+    exp: "A transponder receives the uplink signal, amplifies it, shifts its frequency, and retransmits it as a downlink signal to Earth."
+  },
+  {
+    q: "The subsystem used to monitor and control satellite health is:",
+    opts: ["Power subsystem", "TT&C subsystem", "Propulsion subsystem", "Antenna subsystem"],
+    ans: 1,
+    exp: "TT&C (Telemetry, Tracking and Command) subsystem monitors satellite health, tracks its position, and receives control commands from the ground."
+  },
+  {
+    q: "The angle measured clockwise from the north direction to the projection of satellite direction is:",
+    opts: ["Elevation angle", "Azimuth angle", "Declination angle", "Inclination angle"],
+    ans: 1,
+    exp: "Azimuth angle is measured clockwise from true north to the point on the horizon directly below the satellite."
+  },
+  {
+    q: "A satellite that contains electronic equipment for signal processing is:",
+    opts: ["Passive satellite", "Active satellite", "Natural satellite", "Relay satellite"],
+    ans: 1,
+    exp: "Active satellites contain electronic equipment to receive, amplify, and retransmit signals — unlike passive satellites that only reflect."
+  },
+  {
+    q: "MATV stands for:",
+    opts: ["Multiple Antenna Television", "Master Antenna Television", "Main Antenna Television", "Multi Access Television"],
+    ans: 1,
+    exp: "MATV (Master Antenna Television) is a system where a single master antenna distributes TV signals to multiple units in a building."
+  },
+  {
+    q: "CATV stands for:",
+    opts: ["Cable Antenna Television", "Central Antenna Television", "Cable Television", "Community Antenna Television"],
+    ans: 2,
+    exp: "CATV stands for Cable Television — a system that delivers television programming to consumers via radio frequency signals transmitted through coaxial cables."
+  }
+];
+
+// ══════════════════════════════════════════
+// CLASS SESSION
+// ══════════════════════════════════════════
+let classSession = [];
+let currentStudent = {name:'', id:'', batch:''};
+let mcqLog = [], mcqCount = 0;
+
+// ══════════════════════════════════════════
+// CANVAS / STARS
+// ══════════════════════════════════════════
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+resize(); window.addEventListener('resize',resize);
+
+let stars=[];
+function initStars(){stars=Array.from({length:220},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+.2,a:Math.random()*.7+.2,s:Math.random()*.22+.04}));}
+initStars();
+function drawStars(){
+  stars.forEach(s=>{
+    ctx.save();ctx.globalAlpha=s.a;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();ctx.restore();
+    s.y+=s.s;if(s.y>H){s.y=0;s.x=Math.random()*W;}
+  });
+}
+
+// ══ GAME STATE ══
+let gs, player, debrisList, boosters, particles, keys, raf, mcqCD, usedQ=[];
+let gameTimer=0, timerInterval;
+
+function initGS(){gs={score:0,lives:3,level:1,correct:0,total:0,nextMile:100,paused:false,running:false,speed:2.5};}
+function initPlayer(){player={x:W/2,y:H*.7,vx:0,vy:0,angle:-Math.PI/2,thrust:false,w:20,h:32,invincible:0,shield:0,trail:[]};}
+
+const DTYPES=[{col:'#ff4422',glow:'#ff4422'},{col:'#8899aa',glow:'#aabbcc'},{col:'#ffaa22',glow:'#ffcc44'}];
+
+function spawnDebris(){
+  const e=Math.floor(Math.random()*4);let x,y,vx,vy;
+  const sp=gs.speed*(.6+Math.random()*.8);
+  if(e===0){x=Math.random()*W;y=-30;vx=(Math.random()-.5)*2;vy=sp;}
+  else if(e===1){x=W+30;y=Math.random()*H;vx=-sp;vy=(Math.random()-.5)*2;}
+  else if(e===2){x=Math.random()*W;y=H+30;vx=(Math.random()-.5)*2;vy=-sp;}
+  else{x=-30;y=Math.random()*H;vx=sp;vy=(Math.random()-.5)*2;}
+  const t=DTYPES[Math.floor(Math.random()*DTYPES.length)];
+  debrisList.push({x,y,vx,vy,r:14+Math.random()*14,rot:Math.random()*Math.PI*2,rotS:(Math.random()-.5)*.06,type:t,pulse:Math.random()*Math.PI*2});
+}
+function spawnBooster(){
+  boosters.push({x:80+Math.random()*(W-160),y:80+Math.random()*(H-160),r:13,pulse:0,type:Math.random()>.5?'score':'shield'});
+}
+
+function hexRgb(h){return`${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)}`;}
+
+function drawPlayer(){
+  const p=player;
+  p.trail.forEach((t,i)=>{const a=i/p.trail.length*.5;ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#00ddcc';ctx.beginPath();ctx.arc(t.x,t.y,4*a,0,Math.PI*2);ctx.fill();ctx.restore();});
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle+Math.PI/2);
+  if(p.invincible>0&&Math.floor(Date.now()/80)%2===0){ctx.restore();return;}
+  if(p.shield>0){ctx.save();ctx.globalAlpha=.25+Math.sin(Date.now()*.01)*.1;ctx.strokeStyle='#44ff88';ctx.lineWidth=2;ctx.shadowBlur=14;ctx.shadowColor='#44ff88';ctx.beginPath();ctx.arc(0,0,36,0,Math.PI*2);ctx.stroke();ctx.restore();}
+  ctx.fillStyle='#0a1e36';ctx.strokeStyle='#00ddcc';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,-p.h/2);ctx.lineTo(p.w/2,p.h/2);ctx.lineTo(0,p.h/3);ctx.lineTo(-p.w/2,p.h/2);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1a3a6a';ctx.strokeStyle='#0099cc';ctx.lineWidth=1.5;
+  ctx.fillRect(-p.w/2-18,-4,16,8);ctx.strokeRect(-p.w/2-18,-4,16,8);
+  ctx.fillRect(p.w/2+2,-4,16,8);ctx.strokeRect(p.w/2+2,-4,16,8);
+  if(p.thrust){ctx.save();ctx.shadowBlur=20;ctx.shadowColor='#00eeff';ctx.fillStyle='rgba(0,238,255,.8)';ctx.beginPath();ctx.ellipse(0,p.h/2+8,5,10+Math.random()*6,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+  ctx.save();ctx.shadowBlur=12;ctx.shadowColor='#00ddcc';ctx.fillStyle='#00ddcc';ctx.beginPath();ctx.arc(0,-4,5,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.restore();
+}
+
+function drawDebris(d){
+  d.pulse+=.06;d.rot+=d.rotS;
+  ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.rot);
+  const g=.6+Math.sin(d.pulse)*.35;
+  ctx.shadowBlur=14*g;ctx.shadowColor=d.type.glow;
+  ctx.strokeStyle=`rgba(${hexRgb(d.type.col)},${g})`;ctx.lineWidth=2;ctx.fillStyle=`rgba(${hexRgb(d.type.col)},.12)`;
+  ctx.beginPath();for(let i=0;i<6;i++){const a=(Math.PI*2/6)*i;ctx.lineTo(Math.cos(a)*d.r*(i%2?.7:1),Math.sin(a)*d.r*(i%2?.7:1));}
+  ctx.closePath();ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.restore();
+}
+
+function drawBooster(b){
+  b.pulse+=.08;const g=.65+Math.sin(b.pulse)*.35;const col=b.type==='shield'?'#44ff88':'#ffaa00';
+  ctx.save();ctx.translate(b.x,b.y);ctx.shadowBlur=18*g;ctx.shadowColor=col;
+  ctx.strokeStyle=col;ctx.lineWidth=2;ctx.fillStyle=`rgba(${hexRgb(col)},.12)`;
+  ctx.beginPath();ctx.arc(0,0,b.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+  ctx.fillStyle=col;ctx.font='12px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(b.type==='shield'?'🛡':'⚡',0,1);ctx.restore();
+}
+
+function spawnParticles(x,y,col,n=12){
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=2+Math.random()*5;particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,d:.03+Math.random()*.03,r:2+Math.random()*3,col});}
+}
+function drawParticles(){
+  particles.forEach(p=>{ctx.save();ctx.globalAlpha=p.life;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2);ctx.fill();ctx.restore();p.x+=p.vx;p.y+=p.vy;p.vy+=.06;p.life-=p.d;});
+  particles=particles.filter(p=>p.life>0);
+}
+
+function setupInput(){keys={};document.addEventListener('keydown',e=>keys[e.key]=true);document.addEventListener('keyup',e=>keys[e.key]=false);}
+
+function addScore(pts,x,y,lbl){gs.score+=pts;scorePopup(x,y,lbl||`+${pts}`);updateHUD();checkMile();}
+function scorePopup(x,y,txt){
+  const el=document.createElement('div');el.className='spop';el.textContent=txt;
+  el.style.left=x+'px';el.style.top=y+'px';el.style.color=txt.includes('+')?'#44ff88':'#ff3344';el.style.textShadow='0 0 10px currentColor';
+  document.body.appendChild(el);setTimeout(()=>el.remove(),1400);
+}
+function checkMile(){if(gs.score>=gs.nextMile){gs.nextMile+=100;showMCQ();}updateProg();}
+function updateProg(){const prev=gs.nextMile-100;document.getElementById('pf').style.width=Math.min(100,((gs.score-prev)/100)*100)+'%';}
+function updateHUD(){
+  document.getElementById('sc').textContent=gs.score;document.getElementById('lv').textContent=gs.level;
+  const la=['','♥','♥♥','♥♥♥'];document.getElementById('li').textContent=la[Math.max(0,gs.lives)]||'✗';
+  document.getElementById('spFill').style.height=Math.min(100,(gs.speed-2.5)/5*100)+'%';
+}
+
+// ══ MCQ ══
+function getQ(){
+  // Cycle through all 10 questions without repeating
+  const pool=questionBank.filter((_,i)=>!usedQ.includes(i));
+  if(!pool.length) usedQ=[]; // reset once all 10 used
+  const avail=questionBank.filter((_,i)=>!usedQ.includes(i));
+  const idx=questionBank.indexOf(avail[Math.floor(Math.random()*avail.length)]);
+  usedQ.push(idx); return questionBank[idx];
+}
+
+function showMCQ(){
+  if(!questionBank.length) return;
+  gs.paused=true; mcqCount++; gs.total++;
+  const q=getQ();
+  document.getElementById('mcq-q').textContent=q.q;
+  document.getElementById('mcq-num').textContent=`Q${mcqCount} of ${questionBank.length} · ✅ CORRECT = +50 PTS`;
+  const optsEl=document.getElementById('mcq-opts'); optsEl.innerHTML='';
+  document.getElementById('mcq-fb').className='mcq-fb';
+  document.getElementById('mcq-cont').className='btn btn-amber mcq-cont';
+  let answered=false;
+  q.opts.forEach((o,i)=>{
+    const b=document.createElement('button'); b.className='mcq-opt';
+    b.textContent=`${'ABCD'[i]}. ${o}`;
+    b.onclick=()=>{if(!answered){answered=true;answerQ(i,q,b);}};
+    optsEl.appendChild(b);
+  });
+  document.getElementById('mcqModal').classList.remove('hidden');
+  let t=15; document.getElementById('mcq-timer').textContent=t; document.getElementById('mcq-timer').className='mcq-timer';
+  mcqCD=setInterval(()=>{
+    t--; document.getElementById('mcq-timer').textContent=t;
+    if(t<=5) document.getElementById('mcq-timer').className='mcq-timer hot';
+    if(t<=0){clearInterval(mcqCD);if(!answered){answered=true;timeoutQ(q);}}
+  },1000);
+}
+
+function answerQ(chosen,q,btn){
+  clearInterval(mcqCD);
+  document.querySelectorAll('.mcq-opt').forEach(o=>o.disabled=true);
+  const fb=document.getElementById('mcq-fb'); const cont=document.getElementById('mcq-cont');
+  if(chosen===q.ans){
+    btn.classList.add('correct'); fb.className='mcq-fb ok show';
+    fb.textContent=`✅ Correct! ${q.exp||''}`;
+    gs.correct++; mcqLog.push({q:q.q,chosen:q.opts[chosen],correct:true,timeout:false,correctAns:q.opts[q.ans]});
+    setTimeout(()=>addScore(50,W/2,80,'+50 BONUS!'),200);
+  } else {
+    btn.classList.add('wrong'); document.querySelectorAll('.mcq-opt')[q.ans].classList.add('correct');
+    fb.className='mcq-fb ng show'; fb.textContent=`❌ Wrong! Speed increased. ${q.exp||''}`;
+    mcqLog.push({q:q.q,chosen:q.opts[chosen],correct:false,timeout:false,correctAns:q.opts[q.ans]});
+    gs.speed=Math.min(10,gs.speed+1.2); gs.lives--; updateHUD();
+    if(gs.lives<=0){setTimeout(()=>{closeMCQ();endGame();},2000);return;}
+  }
+  cont.className='btn btn-amber mcq-cont show';
+}
+
+function timeoutQ(q){
+  clearInterval(mcqCD);
+  document.querySelectorAll('.mcq-opt').forEach(o=>o.disabled=true);
+  document.querySelectorAll('.mcq-opt')[q.ans].classList.add('correct');
+  const fb=document.getElementById('mcq-fb');
+  fb.className='mcq-fb ng show'; fb.textContent=`⏰ Time's up! ${q.exp||''}`;
+  mcqLog.push({q:q.q,chosen:'—',correct:false,timeout:true,correctAns:q.opts[q.ans]});
+  gs.speed=Math.min(10,gs.speed+0.8); gs.lives--; updateHUD();
+  document.getElementById('mcq-cont').className='btn btn-amber mcq-cont show';
+  if(gs.lives<=0){setTimeout(()=>{closeMCQ();endGame();},2200);}
+}
+
+function closeMCQ(){document.getElementById('mcqModal').classList.add('hidden'); gs.paused=false;}
+
+// ══ COLLISION ══
+function checkCollisions(){
+  const px=player.x, py=player.y;
+  debrisList.forEach((d,i)=>{
+    if(Math.hypot(d.x-px,d.y-py)<d.r+16){
+      if(player.shield>0){spawnParticles(d.x,d.y,'#44ff88',10);debrisList.splice(i,1);player.shield--;addScore(5,d.x,d.y,'+5 🛡');}
+      else if(player.invincible<=0){spawnParticles(px,py,'#ff3344',18);debrisList.splice(i,1);gs.lives--;player.invincible=90;updateHUD();flashHit();if(gs.lives<=0)endGame();}
+    }
+  });
+  boosters.forEach((b,i)=>{
+    if(Math.hypot(b.x-px,b.y-py)<b.r+20){
+      spawnParticles(b.x,b.y,b.type==='shield'?'#44ff88':'#ffaa00',10); boosters.splice(i,1);
+      if(b.type==='shield'){player.shield=Math.min(3,player.shield+1);scorePopup(b.x,b.y,'🛡 SHIELD!');}
+      else addScore(30,b.x,b.y,'+30 ⚡');
+    }
+  });
+}
+function flashHit(){const el=document.getElementById('shieldFlash');el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),150);}
+
+// ══ MAIN LOOP ══
+let frame=0;
+function loop(){
+  raf=requestAnimationFrame(loop); ctx.clearRect(0,0,W,H); drawStars();
+  if(!gs||!gs.running||gs.paused) return;
+  frame++;
+  const acc=.3,fr=.96;
+  if(keys['ArrowLeft']||keys['a']||keys['A']){player.vx-=acc;player.angle=Math.max(-Math.PI/2-Math.PI/6,player.angle-.06);}
+  else if(keys['ArrowRight']||keys['d']||keys['D']){player.vx+=acc;player.angle=Math.min(-Math.PI/2+Math.PI/6,player.angle+.06);}
+  else player.angle+=((-Math.PI/2)-player.angle)*.08;
+  if(keys['ArrowUp']||keys['w']||keys['W']){player.vy-=acc;player.thrust=true;}
+  else if(keys['ArrowDown']||keys['s']||keys['S']){player.vy+=acc;player.thrust=false;}
+  else player.thrust=false;
+  player.vx*=fr; player.vy*=fr;
+  player.vx=Math.max(-8,Math.min(8,player.vx)); player.vy=Math.max(-8,Math.min(8,player.vy));
+  player.x+=player.vx; player.y+=player.vy;
+  player.x=Math.max(20,Math.min(W-20,player.x)); player.y=Math.max(60,Math.min(H-30,player.y));
+  player.trail.push({x:player.x,y:player.y}); if(player.trail.length>12)player.trail.shift();
+  if(player.invincible>0)player.invincible--;
+  if(frame%60===0)addScore(5,player.x,player.y-30,'+5');
+  const nl=Math.floor(gs.score/150)+1; if(nl>gs.level){gs.level=nl;gs.speed=Math.min(9,2.5+nl*.4);}
+  const spawnRate=Math.max(18,55-gs.level*4);
+  if(frame%spawnRate===0)spawnDebris(); if(frame%400===0)spawnBooster();
+  debrisList.forEach((d,i)=>{d.x+=d.vx;d.y+=d.vy;if(d.x<-60||d.x>W+60||d.y<-60||d.y>H+60)debrisList.splice(i,1);else drawDebris(d);});
+  boosters.forEach((b,i)=>{if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20)boosters.splice(i,1);else drawBooster(b);});
+  checkCollisions(); drawParticles(); drawPlayer();
+}
+
+// ══ GRADE ══
+function calcGrade(pct){
+  if(pct>=90)return{letter:'A+',text:'OUTSTANDING',col:'#ffdd00'};
+  if(pct>=80)return{letter:'A',text:'EXCELLENT',col:'#44ff88'};
+  if(pct>=70)return{letter:'B',text:'GOOD',col:'#00ddcc'};
+  if(pct>=60)return{letter:'C',text:'SATISFACTORY',col:'#aa66ff'};
+  if(pct>=50)return{letter:'D',text:'NEEDS IMPROVEMENT',col:'#ffaa00'};
+  return{letter:'F',text:'KEEP PRACTICING',col:'#ff3344'};
+}
+
+// ══ SAVE & REPORT ══
+function saveResult(){
+  const pct=gs.total>0?Math.round((gs.correct/gs.total)*100):0;
+  const grade=calcGrade(pct);
+  const result={
+    name:currentStudent.name, id:currentStudent.id, batch:currentStudent.batch,
+    score:gs.score, time:gameTimer, level:gs.level,
+    correct:gs.correct, total:gs.total, pct,
+    grade:grade.letter, gradeCol:grade.col,
+    mcqLog:[...mcqLog], timestamp:new Date().toLocaleString()
+  };
+  classSession.push(result); return result;
+}
+
+function showReport(result){
+  document.getElementById('rpt-name').textContent=result.name;
+  document.getElementById('rpt-meta').textContent=`ID: ${result.id||'—'}${result.batch?' · '+result.batch:''}`;
+  document.getElementById('rpt-score').textContent=result.score;
+  document.getElementById('rpt-time').textContent=result.time+'s';
+  document.getElementById('rpt-level').textContent=result.level;
+  document.getElementById('rpt-correct').textContent=`${result.correct}/${result.total}`;
+  document.getElementById('rpt-date').textContent=result.timestamp;
+
+  const sorted=[...classSession].sort((a,b)=>b.score-a.score);
+  const rank=sorted.findIndex(s=>s.name===result.name&&s.score===result.score&&s.id===result.id)+1;
+  const medalCol=rank===1?'#ffdd00':rank===2?'#cccccc':rank===3?'#cc8833':'#00ddcc';
+  const medalIcon=rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'#'+rank;
+  document.getElementById('rpt-rank-badge').innerHTML=`<div class="rank-badge" style="border-color:${medalCol};color:${medalCol};box-shadow:0 0 16px ${medalCol}44;">${medalIcon} RANK ${rank} of ${classSession.length}</div>`;
+
+  const grade=calcGrade(result.pct);
+  document.getElementById('rpt-grade').textContent=grade.letter;
+  document.getElementById('rpt-grade').style.color=grade.col;
+  document.getElementById('rpt-grade-text').textContent=`${grade.text} — ${result.pct}% MCQ ACCURACY`;
+  document.getElementById('rpt-grade-box').style.borderColor=grade.col;
+  document.getElementById('rpt-grade-box').style.color=grade.col;
+  document.getElementById('rpt-grade-box').style.boxShadow=`0 0 28px ${grade.col}33`;
+
+  const bd=document.getElementById('rpt-breakdown'); bd.innerHTML='';
+  if(!result.mcqLog.length){bd.innerHTML='<div style="font-size:.78rem;opacity:.35;padding:8px 0;">No MCQ questions attempted.</div>';return;}
+  result.mcqLog.forEach((m,i)=>{
+    const div=document.createElement('div');
+    div.className=`bd-item ${m.correct?'bd-ok':m.timeout?'bd-to':'bd-ng'}`;
+    div.innerHTML=`<div class="bd-num">Q${i+1}</div>
+    <div class="bd-q">${m.q}${!m.correct?`<br><span style="font-size:.68rem;opacity:.55;">✅ ${m.correctAns}</span>`:''}
+    ${m.timeout?'<br><span style="font-size:.68rem;color:var(--amber);">⏰ Timed out</span>':''}</div>
+    <div class="bd-r" style="color:${m.correct?'var(--green)':m.timeout?'var(--amber)':'var(--red)'}">${m.correct?'✅ +50':'❌ 0'}</div>`;
+    bd.appendChild(div);
+  });
+  document.getElementById('reportScreen').classList.remove('hidden');
+}
+
+// ══ DASHBOARD ══
+function openDash(){renderDash();document.getElementById('dashScreen').classList.remove('hidden');}
+function closeDash(){document.getElementById('dashScreen').classList.add('hidden');}
+function renderDash(){
+  const n=classSession.length;
+  document.getElementById('dash-count').textContent=n;
+  document.getElementById('dash-empty').style.display=n?'none':'block';
+  document.getElementById('dash-table').style.display=n?'table':'none';
+  const noData=`<div class="ds-card"><div class="ds-val" style="color:var(--green)">0</div><div class="ds-lbl">STUDENTS</div></div><div class="ds-card"><div class="ds-val" style="color:var(--amber)">—</div><div class="ds-lbl">AVG SCORE</div></div><div class="ds-card"><div class="ds-val" style="color:var(--violet)">—</div><div class="ds-lbl">TOP SCORE</div></div><div class="ds-card"><div class="ds-val" style="color:var(--teal)">—</div><div class="ds-lbl">AVG ACCURACY</div></div>`;
+  if(!n){document.getElementById('dash-summary').innerHTML=noData;return;}
+  const sorted=[...classSession].sort((a,b)=>b.score-a.score);
+  const avgScore=Math.round(classSession.reduce((s,r)=>s+r.score,0)/n);
+  const topScore=sorted[0].score;
+  const avgAcc=Math.round(classSession.reduce((s,r)=>s+r.pct,0)/n);
+  document.getElementById('dash-summary').innerHTML=`
+    <div class="ds-card"><div class="ds-val" style="color:var(--green)">${n}</div><div class="ds-lbl">STUDENTS</div></div>
+    <div class="ds-card"><div class="ds-val" style="color:var(--amber)">${avgScore}</div><div class="ds-lbl">AVG SCORE</div></div>
+    <div class="ds-card"><div class="ds-val" style="color:var(--violet)">${topScore}</div><div class="ds-lbl">TOP SCORE</div></div>
+    <div class="ds-card"><div class="ds-val" style="color:var(--teal)">${avgAcc}%</div><div class="ds-lbl">AVG ACCURACY</div></div>`;
+  const tbody=document.getElementById('dash-tbody'); tbody.innerHTML='';
+  sorted.forEach((r,i)=>{
+    const rank=i+1;
+    const medal=rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':rank;
+    const g=calcGrade(r.pct);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="font-family:'Orbitron';font-size:.9rem;font-weight:700;color:${rank<=3?g.col:'var(--teal)'}">${medal}</td>
+      <td style="font-weight:600;">${r.name}</td>
+      <td style="opacity:.7;font-size:.75rem;">${r.id||'—'}</td>
+      <td style="opacity:.6;font-size:.72rem;">${r.batch||'—'}</td>
+      <td style="font-family:'Orbitron';color:var(--green)">${r.score}</td>
+      <td style="color:var(--amber)">${r.time}s</td>
+      <td style="color:var(--violet)">${r.level}</td>
+      <td style="color:var(--teal)">${r.correct}/${r.total}</td>
+      <td>${r.pct}%</td>
+      <td><span class="grade-pill" style="border-color:${g.col};color:${g.col}">${g.letter}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function exportCSV(){
+  if(!classSession.length){alert('No student data to export yet!');return;}
+  const sorted=[...classSession].sort((a,b)=>b.score-a.score);
+  const hdr='Rank,Name,Student ID,Section,Score,Time(s),Level,MCQ Correct,MCQ Total,Accuracy(%),Grade\n';
+  const rows=sorted.map((r,i)=>`${i+1},"${r.name}","${r.id}","${r.batch}",${r.score},${r.time},${r.level},${r.correct},${r.total},${r.pct},${r.grade}`).join('\n');
+  const blob=new Blob([hdr+rows],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`satellite_comm_results_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`;
+  a.click();
+}
+function confirmClear(){
+  if(confirm(`Clear ALL ${classSession.length} student records? This cannot be undone.`)){classSession=[];renderDash();updateLobby();}
+}
+
+// ══ LOBBY ══
+function updateLobby(){
+  const n=classSession.length;
+  document.getElementById('lb-total').textContent=n;
+  // Change button label based on whether anyone has played
+  const startBtn=document.getElementById('start-btn');
+  if(n===0){
+    startBtn.innerHTML='🚀 START';
+  } else {
+    startBtn.innerHTML='🎮 NEXT STUDENT PLAY';
+  }
+  if(n){
+    document.getElementById('lb-avg').textContent=Math.round(classSession.reduce((s,r)=>s+r.score,0)/n);
+    document.getElementById('lb-top').textContent=Math.max(...classSession.map(r=>r.score));
+    document.getElementById('mini-board-wrap').style.display='block';
+    document.getElementById('lobby-empty').style.display='none';
+    const sorted=[...classSession].sort((a,b)=>b.score-a.score).slice(0,5);
+    const mb=document.getElementById('mini-board'); mb.innerHTML='';
+    sorted.forEach((r,i)=>{
+      const g=calcGrade(r.pct);
+      const div=document.createElement('div'); div.className='mini-row';
+      div.innerHTML=`<div class="mini-rank">${i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1)}</div>
+        <div class="mini-name">${r.name}</div><div class="mini-score">${r.score}</div>
+        <div class="mini-grade" style="color:${g.col}">${g.letter}</div>`;
+      mb.appendChild(div);
+    });
+  } else {
+    document.getElementById('lb-avg').textContent='—'; document.getElementById('lb-top').textContent='—';
+    document.getElementById('mini-board-wrap').style.display='none';
+    document.getElementById('lobby-empty').style.display='block';
+  }
+}
+
+// ══ PRINT ══
+function printReport(){
+  const card=document.getElementById('reportCard').innerHTML;
+  const win=window.open('','_blank');
+  win.document.write(`<html><head><title>Report — ${currentStudent.name}</title>
+  <style>body{font-family:sans-serif;background:#010810;color:#e8f4ff;padding:28px;max-width:580px;margin:0 auto;}
+  .rpt-hdr{text-align:center;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #1a3a5a;}
+  .rpt-title{font-size:.85rem;letter-spacing:5px;color:#00ddcc;}.rpt-sub{font-size:.6rem;letter-spacing:3px;opacity:.5;margin-bottom:10px;}
+  .rpt-student{font-size:1.2rem;font-weight:700;}.rpt-id{font-size:.7rem;color:#aa66ff;}
+  .rpt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;}
+  .rpt-stat{background:rgba(0,221,204,.06);border:1px solid #1a4a6a;padding:12px;text-align:center;}
+  .rv{font-size:1.5rem;font-weight:900;}.rl{font-size:.55rem;letter-spacing:3px;opacity:.5;margin-top:2px;}
+  .rpt-grade{text-align:center;padding:14px;border:2px solid;margin:14px 0;}
+  .rg-l{font-size:2.8rem;font-weight:900;}.rg-t{font-size:.7rem;letter-spacing:3px;margin-top:2px;}
+  .bd-title{font-size:.6rem;letter-spacing:3px;opacity:.5;margin-bottom:8px;}
+  .bd-item{display:flex;gap:10px;padding:7px 10px;margin-bottom:4px;border:1px solid #1a3a5a;font-size:.76rem;}
+  .bd-ok{border-left:3px solid #44ff88;}.bd-ng{border-left:3px solid #ff3344;}.bd-to{border-left:3px solid #ffaa00;}
+  .bd-num{min-width:24px;color:#00ddcc;font-weight:700;}.bd-q{flex:1;line-height:1.4;}.bd-r{min-width:50px;text-align:right;font-weight:700;}
+  .rpt-footer{text-align:center;font-size:.56rem;opacity:.3;padding-top:12px;border-top:1px solid #1a3a5a;margin-top:12px;}
+  .rank-badge{display:inline-block;padding:6px 18px;border:2px solid;margin-bottom:10px;font-weight:700;letter-spacing:3px;}
+  </style></head><body>${card}</body></html>`);
+  win.document.close(); setTimeout(()=>win.print(),500);
+}
+
+// ══ FLOW ══
+function goToLogin(){
+  updateLobby();
+  document.getElementById('lobbyScreen').classList.add('hidden');
+  ['inp-name','inp-id','inp-batch'].forEach(id=>{const el=document.getElementById(id);el.value='';el.classList.remove('err');});
+  document.getElementById('player-num-badge').textContent=`🎓 PLAYER #${classSession.length+1}`;
+  document.getElementById('loginScreen').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('inp-name').focus(),300);
+}
+function backToLobby(){document.getElementById('loginScreen').classList.add('hidden');document.getElementById('lobbyScreen').classList.remove('hidden');updateLobby();}
+function proceedToGame(){
+  const name=document.getElementById('inp-name').value.trim();
+  const id=document.getElementById('inp-id').value.trim();
+  const batch=document.getElementById('inp-batch').value.trim();
+  const ni=document.getElementById('inp-name'); const ii=document.getElementById('inp-id');
+  ni.classList.remove('err'); ii.classList.remove('err');
+  if(!name){ni.classList.add('err');ni.focus();return;}
+  if(!id){ii.classList.add('err');ii.focus();return;}
+  currentStudent={name,id,batch};
+  document.getElementById('hud-name').textContent=name.toUpperCase();
+  document.getElementById('loginScreen').classList.add('hidden');
+  startGame();
+}
+function startGame(){
+  if(raf)cancelAnimationFrame(raf); clearInterval(timerInterval);
+  initGS(); initPlayer(); usedQ=[]; mcqLog=[]; mcqCount=0;
+  debrisList=[]; boosters=[]; particles=[];
+  gs.running=true; gameTimer=0; frame=0;
+  timerInterval=setInterval(()=>{if(!gs.paused&&gs.running){gameTimer++;document.getElementById('tm').textContent=gameTimer+'s';}},1000);
+  updateHUD(); updateProg(); loop();
+}
+function endGame(){gs.running=false;clearInterval(timerInterval);const result=saveResult();showReport(result);}
+function nextStudent(){document.getElementById('reportScreen').classList.add('hidden');updateLobby();document.getElementById('lobbyScreen').classList.remove('hidden');}
+
+// ══ ADMIN ══
+function openAdmin(){renderAdmin();document.getElementById('adminPanel').classList.remove('hidden');}
+function closeAdmin(){document.getElementById('adminPanel').classList.add('hidden');}
+function addQuestion(){
+  const q=document.getElementById('ap-q').value.trim();
+  const a=document.getElementById('ap-a').value.trim();const b=document.getElementById('ap-b').value.trim();
+  const c=document.getElementById('ap-c').value.trim();const d=document.getElementById('ap-d').value.trim();
+  const ans=parseInt(document.getElementById('ap-ans').value);
+  const exp=document.getElementById('ap-exp').value.trim();
+  if(!q||!a||!b||!c||!d){alert('Please fill in the question and all 4 options!');return;}
+  questionBank.push({q,opts:[a,b,c,d],ans,exp});
+  ['ap-q','ap-a','ap-b','ap-c','ap-d','ap-exp'].forEach(id=>document.getElementById(id).value='');
+  renderAdmin();
+}
+function deleteQuestion(i){if(confirm('Delete this question?')){questionBank.splice(i,1);renderAdmin();}}
+function renderAdmin(){
+  const count=questionBank.length;
+  document.getElementById('ap-count').textContent=count;
+  document.getElementById('ap-count2').textContent=count;
+  const list=document.getElementById('ap-list');
+  if(!count){list.innerHTML='<div class="ap-empty">NO QUESTIONS — ADD ABOVE</div>';return;}
+  list.innerHTML='';
+  questionBank.forEach((q,i)=>{
+    const card=document.createElement('div');card.className='ap-card';
+    card.innerHTML=`<div class="ap-card-q">${i+1}. ${q.q}<span>✅ ${'ABCD'[q.ans]}: ${q.opts[q.ans]}${q.exp?' — '+q.exp:''}</span></div>
+      <button class="ap-card-del" onclick="deleteQuestion(${i})">✕</button>`;
+    list.appendChild(card);
+  });
+}
+
+setupInput();
+loop();
+updateLobby();
+</script>
+</body>
+</html>
